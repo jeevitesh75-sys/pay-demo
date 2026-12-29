@@ -1,18 +1,5 @@
 // Small browser helpers called from Dart.
 window.app = {
-  qrFiles: {},
-  prepareQr: function (url) {
-    fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
-      .then(function (blob) { window.app.qrFiles[url] = new File([blob], "pay-qr.jpg", { type: "image/jpeg" }); })
-      .catch(function () {});
-  },
-  // Share the QR picture to a UPI app. Returns "ok" or "no".
-  shareQr: async function (url) {
-    var f = window.app.qrFiles[url];
-    if (!f || !navigator.canShare || !navigator.canShare({ files: [f] })) return "no";
-    try { await navigator.share({ files: [f] }); return "ok"; }
-    catch (e) { return e.name === "AbortError" ? "ok" : "no"; }
-  },
   saveQr: function (url, name) {
     var a = document.createElement("a");
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();

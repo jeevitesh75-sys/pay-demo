@@ -4,10 +4,6 @@ import 'dart:js_interop';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-@JS('app.prepareQr')
-external void _prepareQr(String url);
-@JS('app.shareQr')
-external JSPromise<JSString> _shareQr(String url);
 @JS('app.saveQr')
 external void _saveQr(String url, String name);
 @JS('app.api')
@@ -270,18 +266,6 @@ class PayPage extends StatefulWidget {
 class _PayPageState extends State<PayPage> {
   String get url => '/api/data?qr=${widget.business['id']}';
 
-  @override
-  void initState() {
-    super.initState();
-    _prepareQr(url); // load early so the share sheet opens right on tap
-  }
-
-  Future<void> share() async {
-    final result = (await _shareQr(url).toDart).toDart;
-    if (!mounted || result == 'ok') return;
-    say(context, 'Could not share here. Tap Save QR, then scan it from your UPI app.');
-  }
-
   Future<void> copy() async {
     await Clipboard.setData(ClipboardData(text: widget.business['upiId'] as String));
     if (mounted) say(context, 'UPI ID copied');
@@ -291,13 +275,15 @@ class _PayPageState extends State<PayPage> {
   Widget build(BuildContext context) => Frame(title: widget.business['name'] as String, children: [
         Text(widget.business['upiId'] as String, textAlign: TextAlign.center),
         const SizedBox(height: 16),
-        FilledButton.icon(onPressed: share, icon: const Icon(Icons.payments), label: const Text('Pay with UPI app')),
-        const SizedBox(height: 6),
-        const Text('Choose PhonePe or your UPI app, then type the amount.', textAlign: TextAlign.center),
+        FilledButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('Save QR to pay')),
+        const SizedBox(height: 12),
+        const Text(
+          '1. Swipe down from the top of your phone and tap Scan QR code.\n'
+          '2. Tap Scan from photo and pick the saved QR.\n'
+          '3. Tap Open (PhonePe), type the amount and pay.',
+        ),
         const SizedBox(height: 24),
         Image.network(url, height: 260),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('Save QR')),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: copy, icon: const Icon(Icons.copy), label: const Text('Copy UPI ID')),
       ]);

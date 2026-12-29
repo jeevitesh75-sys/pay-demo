@@ -1,6 +1,6 @@
 # Pay Demo (Flutter web)
 
-Business: name, UPI ID, QR picture. Client: name, pick business, share the QR to a UPI app (amount is typed in the app).
+Business: name, UPI ID, QR picture. Client: name, pick business, save the QR and scan it with the phone's QR scanner (amount is typed in the app).
 Data is saved in a GitHub repo (data.json + qr/). No database.
 
 ## Setup
@@ -11,4 +11,4 @@ Data is saved in a GitHub repo (data.json + qr/). No database.
 
 ## Note
 Demo only: no login, anyone with the link can register a business.
-UPI apps refuse link payments to personal UPI IDs, so the site shares the QR picture instead. If sharing fails, use "Save QR" and scan it inside the UPI app.
+UPI apps refuse link payments to personal UPI IDs, so the client saves the QR and scans it with the phone's QR scanner (or inside the UPI app).
