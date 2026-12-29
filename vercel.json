@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo no-install",
+  "buildCommand": "bash build.sh",
+  "outputDirectory": "build/web"
+}
