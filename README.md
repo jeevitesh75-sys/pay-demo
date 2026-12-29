@@ -1,6 +1,6 @@
 # Pay Demo (Flutter web)
 
-Business: name, UPI ID, QR picture. Client: name, pick business, amount, pick PhonePe / Google Pay / Paytm.
+Business: name, UPI ID, QR picture. Client: name, pick business, pick PhonePe / Google Pay / Paytm / FamApp (amount is typed in the app).
 Data is saved in a GitHub repo (data.json + qr/). No database.
 
 ## Setup

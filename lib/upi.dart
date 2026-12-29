@@ -1,24 +1,21 @@
-// Builds the link that opens a UPI app, using the exact data inside the business's QR.
+// Builds the link that opens a UPI app, using the data inside the business's QR.
+// No amount is added: the client types it inside the UPI app.
 const upiApps = [
   (name: 'PhonePe', package: 'com.phonepe.app', ios: 'phonepe://pay', scheme: 'phonepe'),
   (name: 'Google Pay', package: 'com.google.android.apps.nbu.paisa.user', ios: 'tez://upi/pay', scheme: 'tez'),
   (name: 'Paytm', package: 'net.one97.paytm', ios: 'paytmmp://pay', scheme: 'paytmmp'),
+  (name: 'FamApp', package: 'com.fampay.in', ios: 'upi://pay', scheme: ''),
 ];
 
-/// Keeps every field from the QR untouched and only sets the amount.
-String queryWithAmount(String qrText, double amount) {
-  final raw = qrText.substring(qrText.indexOf('?') + 1);
-  final parts = raw.split('&').where((p) {
-    final k = p.split('=').first.toLowerCase();
-    return p.isNotEmpty && k != 'am' && k != 'cu';
-  }).toList();
-  parts.add('am=${amount.toStringAsFixed(2)}');
-  parts.add('cu=INR');
-  return parts.join('&');
-}
+/// Every field from the QR stays untouched; a fixed amount is removed.
+String qrQuery(String qrText) => qrText
+    .substring(qrText.indexOf('?') + 1)
+    .split('&')
+    .where((p) => p.isNotEmpty && p.split('=').first.toLowerCase() != 'am')
+    .join('&');
 
-String payLink(String qrText, double amount, String package, String iosBase, bool ios) {
-  final q = queryWithAmount(qrText, amount);
+String payLink(String qrText, String package, String iosBase, bool ios) {
+  final q = qrQuery(qrText);
   if (ios) return '$iosBase?$q';
   return 'intent://pay?$q#Intent;scheme=upi;package=$package;end';
 }

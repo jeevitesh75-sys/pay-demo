@@ -199,84 +199,53 @@ class _ClientPageState extends State<ClientPage> {
   }
 }
 
-class PayPage extends StatefulWidget {
+class PayPage extends StatelessWidget {
   const PayPage({super.key, required this.business});
   final Map<String, dynamic> business;
-  @override
-  State<PayPage> createState() => _PayPageState();
-}
-
-class _PayPageState extends State<PayPage> {
-  final amount = TextEditingController();
 
   @override
-  void dispose() {
-    amount.dispose();
-    super.dispose();
-  }
-
-  void pay() {
-    final value = double.tryParse(amount.text.trim());
-    if (value == null || value < 1 || value > 100000) return say(context, 'Enter an amount from 1 to 100000');
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Pay ₹${value.toStringAsFixed(2)} with', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          for (final a in upiApps)
-            ListTile(
-              leading: const Icon(Icons.payments, color: seed),
-              title: Text(a.name),
-              onTap: () {
-                _open(payLink(widget.business['qrText'] as String, value, a.package, a.ios, _isIos()));
-                Navigator.of(sheet).pop();
-                go(context, HelpPage(business: widget.business, amount: value, app: a.name, package: a.package, scheme: a.scheme));
+  Widget build(BuildContext context) => Frame(title: business['name'] as String, children: [
+        Text(business['upiId'] as String, textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        const Text('Pay with', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text('Type the amount inside the app.'),
+        const SizedBox(height: 16),
+        for (final a in upiApps)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.payments),
+              label: Text(a.name),
+              onPressed: () {
+                _open(payLink(business['qrText'] as String, a.package, a.ios, _isIos()));
+                go(context, HelpPage(business: business, app: a.name, package: a.package, scheme: a.scheme));
               },
             ),
-          const SizedBox(height: 12),
-        ]),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Frame(title: widget.business['name'] as String, children: [
-        Text(widget.business['upiId'] as String, textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-        TextField(
-          controller: amount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(fontSize: 30),
-          textAlign: TextAlign.center,
-          decoration: const InputDecoration(prefixText: '₹ ', hintText: '0'),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: pay, child: const Text('Pay')),
+          ),
       ]);
 }
 
 /// Shown behind the UPI app: the fallback when the app refuses the direct link.
 class HelpPage extends StatelessWidget {
-  const HelpPage({super.key, required this.business, required this.amount, required this.app, required this.package, required this.scheme});
+  const HelpPage({super.key, required this.business, required this.app, required this.package, required this.scheme});
   final Map<String, dynamic> business;
-  final double amount;
   final String app, package, scheme;
 
   @override
   Widget build(BuildContext context) {
     final url = '/api/data?qr=${business['id']}';
     return Frame(title: 'Pay with $app', children: [
-      Text('₹${amount.toStringAsFixed(2)} to ${business['name']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      Text('Paying ${business['name']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
       const SizedBox(height: 14),
-      Text('If $app says you cannot pay, scan the QR instead:\n1. Save the QR\n2. Open $app and tap Scan\n3. Pick the saved QR from your gallery\n4. Enter ₹${amount.toStringAsFixed(2)} and pay'),
+      Text('If $app says you cannot pay, scan the QR instead:\n1. Save the QR\n2. Open $app and tap Scan\n3. Pick the saved QR from your gallery\n4. Enter the amount and pay'),
       const SizedBox(height: 14),
       Image.network(url, height: 260),
       const SizedBox(height: 14),
       FilledButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('1. Save QR')),
       const SizedBox(height: 12),
-      OutlinedButton.icon(onPressed: () => _open(openAppLink(package, scheme, _isIos())), icon: const Icon(Icons.open_in_new), label: Text('2. Open $app')),
+      if (scheme.isNotEmpty)
+        OutlinedButton.icon(onPressed: () => _open(openAppLink(package, scheme, _isIos())), icon: const Icon(Icons.open_in_new), label: Text('2. Open $app')),
       const SizedBox(height: 12),
       TextButton(onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: const Text('Done')),
     ]);
