@@ -2,13 +2,12 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'upi.dart';
-
-@JS('app.isIos')
-external bool _isIos();
-@JS('app.open')
-external void _open(String url);
+@JS('app.prepareQr')
+external void _prepareQr(String url);
+@JS('app.shareQr')
+external JSPromise<JSString> _shareQr(String url);
 @JS('app.saveQr')
 external void _saveQr(String url, String name);
 @JS('app.api')
@@ -261,41 +260,45 @@ class _ClientPageState extends State<ClientPage> {
   }
 }
 
-class PayPage extends StatelessWidget {
+class PayPage extends StatefulWidget {
   const PayPage({super.key, required this.business});
   final Map<String, dynamic> business;
+  @override
+  State<PayPage> createState() => _PayPageState();
+}
+
+class _PayPageState extends State<PayPage> {
+  String get url => '/api/data?qr=${widget.business['id']}';
 
   @override
-  Widget build(BuildContext context) {
-    final qrText = business['qrText'] as String;
-    final scanOnly = isScanOnly(business['upiId'] as String, qrText);
-    final url = '/api/data?qr=${business['id']}';
-    final ios = _isIos();
-    return Frame(title: business['name'] as String, children: [
-      Text(business['upiId'] as String, textAlign: TextAlign.center),
-      const SizedBox(height: 16),
-      if (!scanOnly && !ios) ...[
-        FilledButton.icon(onPressed: () => _open(payLink(qrText)), icon: const Icon(Icons.payments), label: const Text('Pay now')),
-        const SizedBox(height: 6),
-        const Text('Choose PhonePe, Google Pay, Paytm or FamApp, then type the amount.', textAlign: TextAlign.center),
-      ],
-      if (!scanOnly && ios)
-        for (final a in iosApps)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: FilledButton(onPressed: () => _open('${a.base}?${cleanQuery(qrText)}'), child: Text('Pay with ${a.name}')),
-          ),
-      const SizedBox(height: 24),
-      Text(
-        scanOnly
-            ? 'This account can only be paid by scanning. Save the QR, open your UPI app, tap Scan and pick the saved picture.'
-            : 'If the app says you cannot pay: save the QR, open your UPI app, tap Scan and pick the saved picture.',
-        textAlign: TextAlign.center,
-      ),
-      const SizedBox(height: 12),
-      Image.network(url, height: 260),
-      const SizedBox(height: 12),
-      OutlinedButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('Save QR')),
-    ]);
+  void initState() {
+    super.initState();
+    _prepareQr(url); // load early so the share sheet opens right on tap
   }
+
+  Future<void> share() async {
+    final result = (await _shareQr(url).toDart).toDart;
+    if (!mounted || result == 'ok') return;
+    say(context, 'Could not share here. Tap Save QR, then scan it from your UPI app.');
+  }
+
+  Future<void> copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.business['upiId'] as String));
+    if (mounted) say(context, 'UPI ID copied');
+  }
+
+  @override
+  Widget build(BuildContext context) => Frame(title: widget.business['name'] as String, children: [
+        Text(widget.business['upiId'] as String, textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: share, icon: const Icon(Icons.payments), label: const Text('Pay with UPI app')),
+        const SizedBox(height: 6),
+        const Text('Choose PhonePe or your UPI app, then type the amount.', textAlign: TextAlign.center),
+        const SizedBox(height: 24),
+        Image.network(url, height: 260),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('Save QR')),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: copy, icon: const Icon(Icons.copy), label: const Text('Copy UPI ID')),
+      ]);
 }
