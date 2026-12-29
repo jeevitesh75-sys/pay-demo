@@ -204,50 +204,36 @@ class PayPage extends StatelessWidget {
   final Map<String, dynamic> business;
 
   @override
-  Widget build(BuildContext context) => Frame(title: business['name'] as String, children: [
-        Text(business['upiId'] as String, textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-        const Text('Pay with', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        const Text('Type the amount inside the app.'),
-        const SizedBox(height: 16),
-        for (final a in upiApps)
+  Widget build(BuildContext context) {
+    final qrText = business['qrText'] as String;
+    final scanOnly = isMerchant(business['upiId'] as String, qrText);
+    final url = '/api/data?qr=${business['id']}';
+    final ios = _isIos();
+    return Frame(title: business['name'] as String, children: [
+      Text(business['upiId'] as String, textAlign: TextAlign.center),
+      const SizedBox(height: 16),
+      if (!scanOnly && !ios) ...[
+        FilledButton.icon(onPressed: () => _open(payLink(qrText)), icon: const Icon(Icons.payments), label: const Text('Pay now')),
+        const SizedBox(height: 6),
+        const Text('Choose PhonePe, Google Pay, Paytm or FamApp, then type the amount.', textAlign: TextAlign.center),
+      ],
+      if (!scanOnly && ios)
+        for (final a in iosApps)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: FilledButton.icon(
-              icon: const Icon(Icons.payments),
-              label: Text(a.name),
-              onPressed: () {
-                _open(payLink(business['qrText'] as String, a.package, a.ios, _isIos()));
-                go(context, HelpPage(business: business, app: a.name, package: a.package, scheme: a.scheme));
-              },
-            ),
+            child: FilledButton(onPressed: () => _open('${a.base}?${cleanQuery(qrText)}'), child: Text('Pay with ${a.name}')),
           ),
-      ]);
-}
-
-/// Shown behind the UPI app: the fallback when the app refuses the direct link.
-class HelpPage extends StatelessWidget {
-  const HelpPage({super.key, required this.business, required this.app, required this.package, required this.scheme});
-  final Map<String, dynamic> business;
-  final String app, package, scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = '/api/data?qr=${business['id']}';
-    return Frame(title: 'Pay with $app', children: [
-      Text('Paying ${business['name']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 14),
-      Text('If $app says you cannot pay, scan the QR instead:\n1. Save the QR\n2. Open $app and tap Scan\n3. Pick the saved QR from your gallery\n4. Enter the amount and pay'),
-      const SizedBox(height: 14),
+      const SizedBox(height: 24),
+      Text(
+        scanOnly
+            ? 'This is a business account. Save the QR, open your UPI app, tap Scan and pick the saved picture.'
+            : 'If the app says you cannot pay: save the QR, open your UPI app, tap Scan and pick the saved picture.',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 12),
       Image.network(url, height: 260),
-      const SizedBox(height: 14),
-      FilledButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('1. Save QR')),
       const SizedBox(height: 12),
-      if (scheme.isNotEmpty)
-        OutlinedButton.icon(onPressed: () => _open(openAppLink(package, scheme, _isIos())), icon: const Icon(Icons.open_in_new), label: Text('2. Open $app')),
-      const SizedBox(height: 12),
-      TextButton(onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: const Text('Done')),
+      OutlinedButton.icon(onPressed: () => _saveQr(url, 'pay-qr.jpg'), icon: const Icon(Icons.download), label: const Text('Save QR')),
     ]);
   }
 }

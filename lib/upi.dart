@@ -1,25 +1,29 @@
-// Builds the link that opens a UPI app, using the data inside the business's QR.
-// No amount is added: the client types it inside the UPI app.
-const upiApps = [
-  (name: 'PhonePe', package: 'com.phonepe.app', ios: 'phonepe://pay', scheme: 'phonepe'),
-  (name: 'Google Pay', package: 'com.google.android.apps.nbu.paisa.user', ios: 'tez://upi/pay', scheme: 'tez'),
-  (name: 'Paytm', package: 'net.one97.paytm', ios: 'paytmmp://pay', scheme: 'paytmmp'),
-  (name: 'FamApp', package: 'com.fampay.in', ios: 'upi://pay', scheme: ''),
-];
+// Same method as PayConfirm (Engine.payLink / stripAmount / isMerchant).
+const _drop = {'am', 'mam', 'tn', 'tr', 'tid', 'url'};
 
-/// Every field from the QR stays untouched; a fixed amount is removed.
-String qrQuery(String qrText) => qrText
+/// The business's own QR text, with no amount and no one-time fields.
+String cleanQuery(String qrText) => qrText
     .substring(qrText.indexOf('?') + 1)
     .split('&')
-    .where((p) => p.isNotEmpty && p.split('=').first.toLowerCase() != 'am')
+    .where((p) => p.isNotEmpty && !_drop.contains(p.split('=').first.toLowerCase()))
     .join('&');
 
-String payLink(String qrText, String package, String iosBase, bool ios) {
-  final q = qrQuery(qrText);
-  if (ios) return '$iosBase?$q';
-  return 'intent://pay?$q#Intent;scheme=upi;package=$package;end';
+String payLink(String qrText) => 'upi://pay?${cleanQuery(qrText)}';
+
+/// Business / merchant UPI IDs refuse link payments, so the client must scan the QR.
+bool isMerchant(String upiId, String qrText) {
+  for (final p in cleanQuery(qrText).split('&')) {
+    if (p.toLowerCase().startsWith('mc=')) {
+      final v = p.substring(3).trim();
+      if (v.isNotEmpty && v != '0000') return true;
+    }
+  }
+  return RegExp(r'^q\d{6,}@', caseSensitive: false).hasMatch(upiId);
 }
 
-/// Opens the app only (used with "scan the saved QR").
-String openAppLink(String package, String scheme, bool ios) =>
-    ios ? '$scheme://' : 'intent://#Intent;scheme=$scheme;package=$package;end';
+/// iPhone has no app chooser, so each app needs its own link.
+const iosApps = [
+  (name: 'PhonePe', base: 'phonepe://pay'),
+  (name: 'Google Pay', base: 'gpay://upi/pay'),
+  (name: 'Paytm', base: 'paytmmp://pay'),
+];
