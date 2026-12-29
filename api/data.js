@@ -60,6 +60,21 @@ module.exports = async function handler(req, res) {
 
     if (req.method !== "POST") return res.status(405).json({ error: "Not allowed" });
     const b = req.body || {};
+    if (b.action === "delete") {
+      const pin = process.env.ADMIN_PIN;
+      if (!pin) throw fail(503, "Add ADMIN_PIN in Vercel to allow delete");
+      if (String(b.pin || "") !== pin) { await new Promise((r) => setTimeout(r, 1500)); throw fail(403, "Wrong PIN"); }
+      const id = String(b.id || "");
+      if (!/^b[a-z0-9]{1,20}$/.test(id)) throw fail(400, "Bad id");
+      await update("delete business " + id, (d) => {
+        const i = d.businesses.findIndex((x) => x.id === id);
+        if (i < 0) throw fail(404, "Already deleted");
+        d.businesses.splice(i, 1);
+      });
+      const img = await gh(`qr/${id}.jpg`);
+      if (img.ok) await gh(`qr/${id}.jpg`, { method: "DELETE", body: JSON.stringify({ message: "delete qr " + id, sha: img.json.sha }) });
+      return res.status(200).json({ ok: true });
+    }
     const name = clean(b.name);
     if (!name) throw fail(400, "Enter a name");
 

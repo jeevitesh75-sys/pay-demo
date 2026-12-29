@@ -10,6 +10,9 @@ String cleanQuery(String qrText) => qrText
 
 String payLink(String qrText) => 'upi://pay?${cleanQuery(qrText)}';
 
+/// FamApp IDs (@fam) declined link payments in testing: scan only.
+bool isScanOnly(String upiId, String qrText) => upiId.toLowerCase().endsWith('@fam') || isMerchant(upiId, qrText);
+
 /// Business / merchant UPI IDs refuse link payments, so the client must scan the QR.
 bool isMerchant(String upiId, String qrText) {
   for (final p in cleanQuery(qrText).split('&')) {

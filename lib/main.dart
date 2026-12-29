@@ -140,7 +140,69 @@ class _BusinessPageState extends State<BusinessPage> {
           ),
         const SizedBox(height: 20),
         FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Register')),
+        const SizedBox(height: 14),
+        TextButton.icon(onPressed: () => go(context, const DeletePage()), icon: const Icon(Icons.delete), label: const Text('Delete a business')),
       ]);
+}
+
+class DeletePage extends StatefulWidget {
+  const DeletePage({super.key});
+  @override
+  State<DeletePage> createState() => _DeletePageState();
+}
+
+class _DeletePageState extends State<DeletePage> {
+  List<Map<String, dynamic>>? businesses;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final j = await api('GET');
+    if (!mounted) return;
+    if (j['error'] != null) return say(context, j['error'] as String);
+    setState(() => businesses = (j['businesses'] as List).cast<Map<String, dynamic>>());
+  }
+
+  Future<void> remove(Map<String, dynamic> b) async {
+    final pin = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Delete ${b['name']}?'),
+        content: TextField(controller: pin, obscureText: true, decoration: const InputDecoration(labelText: 'Admin PIN')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final j = await api('POST', body: {'action': 'delete', 'id': b['id'], 'pin': pin.text.trim()});
+    if (!mounted) return;
+    say(context, j['error'] as String? ?? 'Deleted');
+    if (j['error'] == null) await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = businesses;
+    return Frame(title: 'Delete a business', children: [
+      if (list == null) const Center(child: CircularProgressIndicator()),
+      if (list != null && list.isEmpty) const Text('No businesses.'),
+      for (final b in list ?? <Map<String, dynamic>>[])
+        Card(
+          child: ListTile(
+            title: Text(b['name'] as String),
+            subtitle: Text(b['upiId'] as String),
+            trailing: IconButton(icon: const Icon(Icons.delete), onPressed: () => remove(b)),
+          ),
+        ),
+    ]);
+  }
 }
 
 class ClientPage extends StatefulWidget {
@@ -206,7 +268,7 @@ class PayPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final qrText = business['qrText'] as String;
-    final scanOnly = isMerchant(business['upiId'] as String, qrText);
+    final scanOnly = isScanOnly(business['upiId'] as String, qrText);
     final url = '/api/data?qr=${business['id']}';
     final ios = _isIos();
     return Frame(title: business['name'] as String, children: [
@@ -226,7 +288,7 @@ class PayPage extends StatelessWidget {
       const SizedBox(height: 24),
       Text(
         scanOnly
-            ? 'This is a business account. Save the QR, open your UPI app, tap Scan and pick the saved picture.'
+            ? 'This account can only be paid by scanning. Save the QR, open your UPI app, tap Scan and pick the saved picture.'
             : 'If the app says you cannot pay: save the QR, open your UPI app, tap Scan and pick the saved picture.',
         textAlign: TextAlign.center,
       ),
